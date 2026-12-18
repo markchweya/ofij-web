@@ -23,6 +23,15 @@ def data():
     """
     return render_template('data.html')
 
+# Define the route for the simulation page
+@app.route('/simulation')
+def simulation():
+    """
+    Renders the simulation.html template.
+    The agent-based market simulation runs in the visitor's browser.
+    """
+    return render_template('simulation.html')
+
 # Run the Flask application
 if __name__ == '__main__':
     # When running the application directly, start the Flask development server.

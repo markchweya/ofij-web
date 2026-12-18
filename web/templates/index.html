@@ -33,6 +33,7 @@
                 <!-- Navigation links -->
                 <a href="{{ url_for('index') }}#home" class="text-green-800 hover:text-green-600 px-3 py-2 rounded-md font-medium">Home</a>
                 <a href="{{ url_for('index') }}#approach" class="text-green-800 hover:text-green-600 px-3 py-2 rounded-md font-medium">Approach</a>
+                <a href="{{ url_for('simulation') }}" class="text-green-800 hover:text-green-600 px-3 py-2 rounded-md font-medium">Simulation</a>
                 <a href="{{ url_for('data') }}" class="text-green-800 hover:text-green-600 px-3 py-2 rounded-md font-medium">Data</a>
             </nav>
         </div>
@@ -46,7 +47,7 @@
             <p class="text-lg md:text-xl max-w-3xl mx-auto mb-8">
                 Uncover and understand the dynamics of herding behavior in financial markets through advanced, customizable agent-based simulations.
             </p>
-            <a href="#approach" class="bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-8 rounded-full shadow-lg transition duration-300 ease-in-out transform hover:scale-105">
+            <a href="{{ url_for('simulation') }}" class="bg-green-700 hover:bg-green-800 text-white font-bold py-3 px-8 rounded-full shadow-lg transition duration-300 ease-in-out transform hover:scale-105">
                 Explore Simulations
             </a>
         </div>
