@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pretend Market Simulation</title>
+    <!-- Tailwind CSS CDN for the shared header and footer -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Georgia&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/simulation.css') }}">
+    <style>
+        body {
+            font-family: 'Georgia', serif;
+        }
+    </style>
+</head>
+<body class="bg-amber-50 text-stone-800 antialiased">
+
+    <!-- Header Section -->
+    <header class="bg-white shadow-sm py-4 sticky top-0 z-50">
+        <div class="container mx-auto px-4 flex justify-between items-center">
+            <a href="{{ url_for('index') }}"><img src="{{ url_for('static', filename='img/logo_letter.png') }}" alt="Olive Farm Investment in JeJu Logo" class="h-10" onerror="this.onerror=null;this.src='https://placehold.co/200x40/5F6B4C/FFFFFF?text=Logo';"></a>
+            <nav>
+                <a href="{{ url_for('index') }}#home" class="text-green-800 hover:text-green-600 px-3 py-2 rounded-md font-medium">Home</a>
+                <a href="{{ url_for('index') }}#approach" class="text-green-800 hover:text-green-600 px-3 py-2 rounded-md font-medium">Approach</a>
+                <a href="{{ url_for('simulation') }}" class="text-green-800 hover:text-green-600 px-3 py-2 rounded-md font-medium" aria-current="page">Simulation</a>
+                <a href="{{ url_for('data') }}" class="text-green-800 hover:text-green-600 px-3 py-2 rounded-md font-medium">Data</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="py-12 md:py-16">
+        <div class="container mx-auto px-4">
+            <h1 class="text-3xl md:text-4xl font-bold text-green-900 text-center mb-4">
+                Pretend Market Simulation
+            </h1>
+            <p class="text-lg text-center max-w-3xl mx-auto mb-10">
+                1,600 pretend traders buy or sell one pretend stock. Turn up <strong>herding</strong> and they start copying their neighbours instead of thinking for themselves. Watch what that does to the price.
+            </p>
+
+            <div class="sim" id="sim">
+
+                <!-- Controls: one row above everything they affect -->
+                <section class="sim-card sim-controls" aria-label="Simulation controls">
+                    <div class="sim-row">
+                        <div class="sim-group" role="group" aria-label="Scenario">
+                            <span class="sim-group-label">Scenario</span>
+                            <button type="button" class="sim-chip" data-preset="calm">Calm market</button>
+                            <button type="button" class="sim-chip" data-preset="tipping">Tipping point</button>
+                            <button type="button" class="sim-chip" data-preset="mania">Mania</button>
+                        </div>
+                        <div class="sim-group" role="group" aria-label="Playback">
+                            <button type="button" class="sim-button sim-button-primary" id="play">Pause</button>
+                            <button type="button" class="sim-button" id="step">Step</button>
+                            <button type="button" class="sim-button" id="reset">Start over</button>
+                            <label class="sim-select-label">Speed
+                                <select id="speed">
+                                    <option value="8">Slow</option>
+                                    <option value="30" selected>Normal</option>
+                                    <option value="150">Fast</option>
+                                </select>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="sim-sliders">
+                        <label class="sim-slider">
+                            <span class="sim-slider-head"><span>Herding</span><output id="herding-out"></output></span>
+                            <input type="range" id="herding" min="0" max="4" step="0.1" value="2">
+                            <span class="sim-hint">How strongly traders copy their neighbours</span>
+                        </label>
+                        <label class="sim-slider">
+                            <span class="sim-slider-head"><span>Value awareness</span><output id="fundamental-out"></output></span>
+                            <input type="range" id="fundamental" min="0" max="20" step="1" value="8">
+                            <span class="sim-hint">How much traders care whether the price is fair</span>
+                        </label>
+                        <label class="sim-slider">
+                            <span class="sim-slider-head"><span>Private opinions</span><output id="noise-out"></output></span>
+                            <input type="range" id="noise" min="0.2" max="3" step="0.1" value="1">
+                            <span class="sim-hint">How much each trader follows their own hunch</span>
+                        </label>
+                    </div>
+
+                    <div class="sim-row">
+                        <div class="sim-group" role="group" aria-label="Events">
+                            <span class="sim-group-label">Make something happen</span>
+                            <button type="button" class="sim-button" data-event="good-news">Good news (+10% fair value)</button>
+                            <button type="button" class="sim-button" data-event="bad-news">Bad news (−10% fair value)</button>
+                            <button type="button" class="sim-button" data-event="sell-rumour">Scary rumour (a group sells)</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Headline numbers -->
+                <section class="sim-tiles" aria-label="Current market numbers">
+                    <div class="sim-tile">
+                        <div class="sim-tile-label">Price</div>
+                        <div class="sim-tile-value" id="tile-price">—</div>
+                        <div class="sim-tile-note" id="tile-value">—</div>
+                    </div>
+                    <div class="sim-tile">
+                        <div class="sim-tile-label">Gap from fair value</div>
+                        <div class="sim-tile-value" id="tile-gap">—</div>
+                        <div class="sim-tile-note" id="tile-gap-note">—</div>
+                    </div>
+                    <div class="sim-tile">
+                        <div class="sim-tile-label">Traders on the same side</div>
+                        <div class="sim-tile-value" id="tile-agreement">—</div>
+                        <div class="sim-tile-note" id="tile-agreement-note">—</div>
+                    </div>
+                    <div class="sim-tile">
+                        <div class="sim-tile-label">Typical price move per tick</div>
+                        <div class="sim-tile-value" id="tile-volatility">—</div>
+                        <div class="sim-tile-note">over the last 250 ticks</div>
+                    </div>
+                    <div class="sim-tile">
+                        <div class="sim-tile-label">Biggest fall from a peak</div>
+                        <div class="sim-tile-value" id="tile-drop">—</div>
+                        <div class="sim-tile-note">since this run started</div>
+                    </div>
+                </section>
+
+                <div class="sim-status" id="status" role="status">
+                    <span class="sim-status-icon" id="status-icon" aria-hidden="true"></span>
+                    <span><strong id="status-title"></strong> <span id="status-text"></span></span>
+                </div>
+
+                <div class="sim-layout">
+                    <div class="sim-charts">
+                        <section class="sim-card">
+                            <div class="sim-card-head">
+                                <h2>Price and fair value</h2>
+                                <div class="sim-legend" aria-hidden="true">
+                                    <span><i class="sim-key sim-key-price"></i>Price</span>
+                                    <span><i class="sim-key sim-key-value"></i>Fair value</span>
+                                </div>
+                            </div>
+                            <div class="sim-chart" id="price-chart" tabindex="0" role="img"
+                                 aria-label="Line chart of the stock price and its fair value over the most recent ticks. The data table below holds the same numbers."></div>
+                        </section>
+
+                        <section class="sim-card">
+                            <div class="sim-card-head">
+                                <h2>Crowd mood</h2>
+                                <div class="sim-legend" aria-hidden="true">
+                                    <span><i class="sim-swatch sim-swatch-buy"></i>More buyers</span>
+                                    <span><i class="sim-swatch sim-swatch-sell"></i>More sellers</span>
+                                </div>
+                            </div>
+                            <div class="sim-chart sim-chart-short" id="mood-chart" tabindex="0" role="img"
+                                 aria-label="Chart of crowd mood over the most recent ticks, from everyone selling to everyone buying. The data table below holds the same numbers."></div>
+                        </section>
+                    </div>
+
+                    <section class="sim-card sim-crowd">
+                        <div class="sim-card-head">
+                            <h2>The traders</h2>
+                            <div class="sim-legend" aria-hidden="true">
+                                <span><i class="sim-swatch sim-swatch-buy"></i>Buying</span>
+                                <span><i class="sim-swatch sim-swatch-sell"></i>Selling</span>
+                            </div>
+                        </div>
+                        <canvas id="crowd" role="img" aria-label="Grid of 1,600 traders, each coloured by whether they are buying or selling right now."></canvas>
+                        <p class="sim-caption" id="crowd-caption"></p>
+                        <p class="sim-caption">Each square is one trader. Big patches of one colour mean the herd is forming.</p>
+                    </section>
+                </div>
+
+                <section class="sim-card">
+                    <details id="table-details">
+                        <summary>Show the numbers as a table</summary>
+                        <div class="sim-table-wrap">
+                            <table class="sim-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Tick</th>
+                                        <th scope="col">Price</th>
+                                        <th scope="col">Fair value</th>
+                                        <th scope="col">Gap</th>
+                                        <th scope="col">Buying</th>
+                                        <th scope="col">Price move</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-body"></tbody>
+                            </table>
+                        </div>
+                        <p class="sim-caption">The 20 most recent ticks. The download holds the whole run (up to the last 5,000 ticks).</p>
+                    </details>
+                    <button type="button" class="sim-button" id="download">Download this run as CSV</button>
+                </section>
+
+                <section class="sim-card sim-how">
+                    <h2>How it works</h2>
+                    <ol>
+                        <li><strong>Every tick, each trader picks buy or sell.</strong> They add up three things: what their four neighbours are doing, whether the price looks cheap or expensive next to fair value, and a private hunch.</li>
+                        <li><strong>The crowd moves the price.</strong> More buyers than sellers pushes it up; more sellers pushes it down. If every single trader buys, the price rises 1% in that tick.</li>
+                        <li><strong>Fair value wanders slowly,</strong> like ordinary news arriving. With little herding the price follows it closely. With a lot of herding the crowd runs past it, until the price is so wrong that traders turn around together and it crashes back.</li>
+                    </ol>
+                    <p class="sim-caption">Everything here is simulated. No real market data is used, and nothing on this page is investment advice.</p>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-green-900 text-white py-8">
+        <div class="container mx-auto px-4 text-center">
+            <p class="text-sm opacity-80">
+                &copy; 2025 Olive Farm Investment in JeJu. All rights reserved.
+            </p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/market.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/simulation.js') }}"></script>
+</body>
+</html>
