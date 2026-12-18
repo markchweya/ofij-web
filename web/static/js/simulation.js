@@ -9,6 +9,7 @@
     var WINDOW = 400;          // ticks shown in the charts
     var TABLE_ROWS = 20;
     var MAX_STEPS_PER_FRAME = 25;
+    var WARM_UP_TICKS = 150;    // history already on screen when a run starts
 
     var COLORS = {
         price: '#257de0',
@@ -39,6 +40,20 @@
     function formatPercent(x, digits) {
         var sign = x > 0 ? '+' : x < 0 ? '−' : '';
         return sign + Math.abs(x * 100).toFixed(digits == null ? 1 : digits) + '%';
+    }
+
+    var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    // '2024-03-15' -> '15 Mar 2024', or 'Mar 2024' when short is true.
+    function formatDate(iso, short) {
+        var parts = iso.split('-');
+        var monthYear = MONTHS[parseInt(parts[1], 10) - 1] + ' ' + parts[0];
+        return short ? monthYear : parseInt(parts[2], 10) + ' ' + monthYear;
+    }
+
+    function tickTitle(row) {
+        var tick = 'Tick ' + row.tick.toLocaleString('en-US');
+        return row.date ? formatDate(row.date) + ' · ' + tick : tick;
     }
 
     function buyingShare(mood) { return Math.round((1 + mood) * 50) + '%'; }
@@ -172,7 +187,8 @@
         niceTicks(firstTick, firstTick + WINDOW - 1, 5).forEach(function (t) {
             var x = m.left + (t - firstTick) / (WINDOW - 1) * plotWidth;
             var label = svg('text', { x: x, y: height - 6, 'text-anchor': 'middle' });
-            label.textContent = 'Tick ' + t.toLocaleString('en-US');
+            var date = market.dateAt(t);
+            label.textContent = date ? formatDate(date, true) : 'Tick ' + t.toLocaleString('en-US');
             chart.gridLayer.appendChild(label);
         });
 
@@ -207,7 +223,7 @@
         clear(tooltip);
         var title = document.createElement('div');
         title.className = 'sim-tooltip-title';
-        title.textContent = 'Tick ' + row.tick.toLocaleString('en-US');
+        title.textContent = tickTitle(row);
         tooltip.appendChild(title);
         lines.forEach(function (line) {
             var div = document.createElement('div');
@@ -360,6 +376,11 @@
     // ---- Numbers, status, table ---------------------------------------
 
     function describe() {
+        if (market.finished) {
+            var last = market.history[market.history.length - 1];
+            return { level: 'calm', icon: '✓', title: 'End of the real data.',
+                text: 'The run reached ' + formatDate(last.date) + ', the latest day available. Press Start over to replay it.' };
+        }
         var recent = market.history.slice(-100);
         var herd = 0;
         recent.forEach(function (r) { herd += Math.abs(r.mood); });
@@ -403,12 +424,13 @@
 
     function renderTable() {
         if (!byId('table-details').open) return;
+        byId('table-first-heading').textContent = market.valuePath ? 'Date' : 'Tick';
         var body = byId('table-body');
         clear(body);
         market.history.slice(-TABLE_ROWS).reverse().forEach(function (row) {
             var tr = document.createElement('tr');
             [
-                row.tick.toLocaleString('en-US'),
+                row.date ? formatDate(row.date) : row.tick.toLocaleString('en-US'),
                 formatPrice(row.price),
                 formatPrice(row.value),
                 formatPercent(row.price / row.value - 1),
@@ -486,10 +508,63 @@
         dirty = true;
     });
 
-    byId('reset').addEventListener('click', function () {
+    // ---- Real data as fair value ---------------------------------------
+
+    var sourceSelect = byId('source');
+    var sourceNote = byId('source-note');
+    var sourceRequest = 0;
+
+    function restart() {
         market.reset(newSeed());
+        for (var warm = 0; warm < WARM_UP_TICKS; warm++) market.step();
         dirty = true;
+    }
+
+    function useRandomValue() {
+        market.setValuePath(null);
+        sourceNote.textContent = 'Fair value drifts at random, like made-up news arriving.';
+        restart();
+    }
+
+    function useRealValue(id) {
+        var request = ++sourceRequest;
+        sourceNote.textContent = 'Loading real data from the BIS…';
+        fetch(sourceSelect.dataset.api + id)
+            .then(function (response) {
+                return response.json().then(function (body) {
+                    if (!response.ok) throw new Error(body.error || 'The data could not be loaded.');
+                    return body;
+                });
+            })
+            .then(function (body) {
+                if (request !== sourceRequest) return;
+                var path = body.observations.map(function (item) {
+                    return { date: item[0], value: item[1] };
+                });
+                market.setValuePath(path);
+                sourceNote.textContent =
+                    'Fair value follows the real rate for the ' + body.title + ', from ' +
+                    formatDate(path[0].date) + ' to ' + formatDate(path[path.length - 1].date) +
+                    ', rescaled to start at 100. One tick is one trading day. Source: BIS.' +
+                    (body.stale ? ' The BIS could not be reached just now, so this is the copy saved earlier.' : '');
+                restart();
+            })
+            .catch(function (error) {
+                if (request !== sourceRequest) return;
+                sourceSelect.value = '';
+                useRandomValue();
+                sourceNote.textContent = (error.message || 'The data could not be loaded.') +
+                    ' Fair value is drifting at random instead.';
+            });
+    }
+
+    sourceSelect.addEventListener('change', function () {
+        sourceRequest++;
+        if (sourceSelect.value) useRealValue(sourceSelect.value);
+        else useRandomValue();
     });
+
+    byId('reset').addEventListener('click', restart);
 
     byId('speed').addEventListener('change', function (event) {
         ticksPerSecond = parseFloat(event.target.value);
@@ -510,10 +585,10 @@
     byId('table-details').addEventListener('toggle', function () { dirty = true; });
 
     byId('download').addEventListener('click', function () {
-        var lines = ['tick,price,fair_value,mood,log_return'];
+        var lines = ['tick,date,price,fair_value,mood,log_return'];
         market.history.forEach(function (row) {
             lines.push([
-                row.tick, row.price.toFixed(4), row.value.toFixed(4),
+                row.tick, row.date || '', row.price.toFixed(4), row.value.toFixed(4),
                 row.mood.toFixed(4), row.ret.toFixed(6)
             ].join(','));
         });
@@ -539,6 +614,7 @@
             pending -= Math.floor(pending);
             for (var i = 0; i < steps; i++) market.step();
             if (steps > 0) dirty = true;
+            if (market.finished) setRunning(false);
         }
         if (dirty) {
             dirty = false;
@@ -547,9 +623,9 @@
         requestAnimationFrame(frame);
     }
 
-    // Start with some history already on screen, so the charts are not empty.
+    // Each run starts with some history on screen, so the charts are not empty.
     readSliders();
-    for (var warm = 0; warm < 150; warm++) market.step();
+    useRandomValue();
     setRunning(running);
     requestAnimationFrame(frame);
 
