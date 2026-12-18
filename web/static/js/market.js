@@ -9,8 +9,9 @@
  *   noise       * (a private random hunch)
  *
  * The price then moves in the direction of the crowd: more buyers than
- * sellers pushes it up, more sellers pushes it down. Fair value drifts
- * slowly on its own, like real news arriving.
+ * sellers pushes it up, more sellers pushes it down. Fair value either
+ * drifts slowly on its own, like news arriving, or follows a real data
+ * series (see setValuePath), one observation per tick.
  *
  * The file has no DOM dependencies, so it runs in the browser and in Node.
  */
@@ -46,6 +47,7 @@
         this.herding = options.herding != null ? options.herding : 1.0;
         this.fundamental = options.fundamental != null ? options.fundamental : 8.0;
         this.noise = options.noise != null ? options.noise : 1.0;
+        this.valuePath = null;
         this.reset(options.seed != null ? options.seed : 1);
     }
 
@@ -61,6 +63,8 @@
         }
         this.logPrice = Math.log(START_PRICE);
         this.logValue = Math.log(START_PRICE);
+        this.valueOffset = 0;
+        this.finished = false;
         this.tick = 0;
         this.peak = START_PRICE;
         this.worstDrop = 0;
@@ -93,9 +97,23 @@
     Market.prototype.price = function () { return Math.exp(this.logPrice); };
     Market.prototype.value = function () { return Math.exp(this.logValue); };
 
+    // Make fair value follow a real series instead of drifting at random.
+    // `path` is a list of {date, value}; it is rebased so the first value
+    // equals the starting price. Pass null to go back to random drift.
+    // Call reset() afterwards to start the run from the first observation.
+    Market.prototype.setValuePath = function (path) {
+        this.valuePath = path && path.length > 1 ? path : null;
+    };
+
+    Market.prototype.dateAt = function (tick) {
+        var path = this.valuePath;
+        return path && tick < path.length ? path[tick].date : null;
+    };
+
     Market.prototype.record = function (ret, mood) {
         this.history.push({
             tick: this.tick,
+            date: this.dateAt(this.tick),
             price: this.price(),
             value: this.value(),
             mood: mood,
@@ -110,7 +128,17 @@
         var n = this.count;
         var traders = this.traders;
 
-        this.logValue += VALUE_DRIFT * this.gauss();
+        var path = this.valuePath;
+        if (path) {
+            if (this.tick + 1 >= path.length) {
+                this.finished = true;
+                return null;
+            }
+            this.logValue = Math.log(START_PRICE) + this.valueOffset +
+                Math.log(path[this.tick + 1].value / path[0].value);
+        } else {
+            this.logValue += VALUE_DRIFT * this.gauss();
+        }
         var cheapness = this.fundamental * (this.logValue - this.logPrice);
 
         // Traders reconsider one at a time, in random order, so groups of
@@ -144,6 +172,7 @@
 
     // News: move fair value by a fraction, e.g. -0.1 for a 10% bad-news shock.
     Market.prototype.shockValue = function (fraction) {
+        this.valueOffset += Math.log(1 + fraction);
         this.logValue += Math.log(1 + fraction);
     };
 

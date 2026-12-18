@@ -3,11 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Financial Data Indicators</title>
+    <title>Real Market Data</title>
     <!-- Tailwind CSS CDN for easy styling -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts - Georgia -->
     <link href="https://fonts.googleapis.com/css2?family=Georgia&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/simulation.css') }}">
     <style>
         /* Custom CSS to match the main page's style */
         body {
@@ -32,63 +33,112 @@
         </div>
     </header>
 
-    <!-- Main Content: Financial Data Table -->
-    <main class="py-16 md:py-24">
+    <!-- Main Content: real market data -->
+    <main class="py-12 md:py-16">
         <div class="container mx-auto px-4">
-            <h1 class="text-3xl md:text-4xl font-bold text-green-900 text-center mb-12">
-                Financial Indicators
+            <h1 class="text-3xl md:text-4xl font-bold text-green-900 text-center mb-4">
+                Real Market Data
             </h1>
-            <p class="text-lg text-center max-w-3xl mx-auto mb-12">
-                This table provides a set of key financial indicators used in market analysis. The data presented here is for illustrative purposes and is used as input for our agent-based simulations.
+            <p class="text-lg text-center max-w-3xl mx-auto mb-10">
+                Real daily exchange rates, published by the Bank for International Settlements (BIS). Use them to see how a real market moves, then replay them inside the <a class="underline text-green-800" href="{{ url_for('simulation') }}">simulation</a>.
             </p>
 
-            <!-- Data Table -->
-            <div class="overflow-x-auto bg-white rounded-lg shadow">
-                <table class="min-w-full text-left text-lg">
-                    <thead class="bg-green-800 text-white">
-                        <tr>
-                            <th class="p-4">Indicator</th>
-                            <th class="p-4">Value</th>
-                            <th class="p-4">Description</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-stone-200">
-                        <tr class="hover:bg-amber-100">
-                            <td class="p-4 font-semibold">P/E Ratio (Price-to-Earnings)</td>
-                            <td class="p-4">15.4</td>
-                            <td class="p-4">Measures the company's current share price relative to its per-share earnings.</td>
-                        </tr>
-                        <tr class="hover:bg-amber-100">
-                            <td class="p-4 font-semibold">EPS (Earnings Per Share)</td>
-                            <td class="p-4">$5.25</td>
-                            <td class="p-4">The portion of a company's profit allocated to each outstanding share of common stock.</td>
-                        </tr>
-                        <tr class="hover:bg-amber-100">
-                            <td class="p-4 font-semibold">Market Cap</td>
-                            <td class="p-4">$1.2T</td>
-                            <td class="p-4">The total market value of a company's outstanding shares of stock.</td>
-                        </tr>
-                         <tr class="hover:bg-amber-100">
-                            <td class="p-4 font-semibold">Dividend Yield</td>
-                            <td class="p-4">2.1%</td>
-                            <td class="p-4">A financial ratio that shows how much a company pays out in dividends each year relative to its stock price.</td>
-                        </tr>
-                        <tr class="hover:bg-amber-100">
-                            <td class="p-4 font-semibold">RSI (Relative Strength Index)</td>
-                            <td class="p-4">65</td>
-                            <td class="p-4">A momentum indicator that measures the speed and change of price movements.</td>
-                        </tr>
-                        <tr class="hover:bg-amber-100">
-                            <td class="p-4 font-semibold">MACD (Moving Average Convergence Divergence)</td>
-                            <td class="p-4">0.75</td>
-                            <td class="p-4">A trend-following momentum indicator that shows the relationship between two moving averages of a security’s price.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <div class="sim" id="data-root" data-api="{{ url_for('api_datasets') }}/">
 
+                <!-- Filters: one row above everything they affect -->
+                <section class="sim-card sim-row" aria-label="Choose the data">
+                    <div class="sim-group">
+                        <label class="sim-select-label">Exchange rate
+                            <select id="dataset">
+                                {% for dataset in datasets %}
+                                <option value="{{ dataset.id }}">{{ dataset.title }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <label class="sim-select-label">Period
+                            <select id="range">
+                                <option value="1">Last year</option>
+                                <option value="5" selected>Last 5 years</option>
+                                <option value="all">Everything since 2015</option>
+                            </select>
+                        </label>
+                    </div>
+                </section>
+
+                <div class="sim-status" id="message" role="status" hidden></div>
+
+                <div class="sim" id="data-content" style="opacity: 0">
+                    <section class="sim-tiles" aria-label="Summary numbers for the chosen period">
+                        <div class="sim-tile">
+                            <div class="sim-tile-label">Latest rate</div>
+                            <div class="sim-tile-value" id="tile-latest">—</div>
+                            <div class="sim-tile-note" id="tile-latest-note">—</div>
+                        </div>
+                        <div class="sim-tile">
+                            <div class="sim-tile-label">Change over the period</div>
+                            <div class="sim-tile-value" id="tile-change">—</div>
+                            <div class="sim-tile-note" id="tile-change-note">—</div>
+                        </div>
+                        <div class="sim-tile">
+                            <div class="sim-tile-label">Typical move in a day</div>
+                            <div class="sim-tile-value" id="tile-typical">—</div>
+                            <div class="sim-tile-note">up or down</div>
+                        </div>
+                        <div class="sim-tile">
+                            <div class="sim-tile-label">Biggest move in a day</div>
+                            <div class="sim-tile-value" id="tile-biggest">—</div>
+                            <div class="sim-tile-note" id="tile-biggest-note">—</div>
+                        </div>
+                        <div class="sim-tile">
+                            <div class="sim-tile-label">Wild days</div>
+                            <div class="sim-tile-value" id="tile-wild">—</div>
+                            <div class="sim-tile-note" id="tile-wild-note">—</div>
+                        </div>
+                    </section>
+
+                    <section class="sim-card">
+                        <div class="sim-card-head">
+                            <h2 id="level-title">Exchange rate</h2>
+                        </div>
+                        <div class="sim-chart" id="level-chart" tabindex="0" role="img"
+                             aria-label="Line chart of the daily exchange rate over the chosen period. The table below holds the most recent values."></div>
+                    </section>
+
+                    <section class="sim-card">
+                        <div class="sim-card-head">
+                            <h2>Change on each day</h2>
+                        </div>
+                        <div class="sim-chart sim-chart-short" id="change-chart" tabindex="0" role="img"
+                             aria-label="Chart of the percentage change on each day over the chosen period. The table below holds the most recent values."></div>
+                        <p class="sim-caption">A "wild day" is a move more than three times the typical one. Real markets have far more of them than a bell curve predicts, and they tend to come in bunches. Crowd behaviour is one explanation that researchers study.</p>
+                    </section>
+
+                    <section class="sim-card">
+                        <details>
+                            <summary>Show the numbers as a table</summary>
+                            <div class="sim-table-wrap">
+                                <table class="sim-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Date</th>
+                                            <th scope="col">Rate</th>
+                                            <th scope="col">Change on the day</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-body"></tbody>
+                                </table>
+                            </div>
+                            <p class="sim-caption">The 20 most recent days. The download holds the whole chosen period.</p>
+                        </details>
+                        <button type="button" class="sim-button" id="download">Download this period as CSV</button>
+                        <p class="sim-caption">Source: Bank for International Settlements, <a class="underline" href="https://data.bis.org/topics/XRU" rel="noopener">bilateral exchange rates</a>. Daily averages, in units of each currency per US dollar. A rising line means the US dollar buys more of that currency.</p>
+                    </section>
+                </div>
+            </div>
         </div>
     </main>
+
+    <script src="{{ url_for('static', filename='js/data.js') }}"></script>
 
     <!-- Footer -->
     <footer class="bg-green-900 text-white py-8">

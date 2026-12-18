@@ -413,3 +413,20 @@
     line-height: 1.5;
     max-width: 75ch;
 }
+
+.sim-source {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+}
+
+/* Real-data page */
+
+.sim-status[data-level="error"] {
+    border-color: #dc3c3d;
+}
+
+#data-content {
+    transition: opacity 150ms ease;
+}

@@ -81,6 +81,18 @@
                         </label>
                     </div>
 
+                    <div class="sim-source">
+                        <label class="sim-select-label">Fair value follows
+                            <select id="source" data-api="{{ url_for('api_datasets') }}/">
+                                <option value="" selected>Pretend news (random)</option>
+                                {% for dataset in datasets %}
+                                <option value="{{ dataset.id }}">Real data: {{ dataset.title }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <span class="sim-hint" id="source-note" role="status"></span>
+                    </div>
+
                     <div class="sim-row">
                         <div class="sim-group" role="group" aria-label="Events">
                             <span class="sim-group-label">Make something happen</span>
@@ -173,7 +185,7 @@
                             <table class="sim-table">
                                 <thead>
                                     <tr>
-                                        <th scope="col">Tick</th>
+                                        <th scope="col" id="table-first-heading">Tick</th>
                                         <th scope="col">Price</th>
                                         <th scope="col">Fair value</th>
                                         <th scope="col">Gap</th>
@@ -194,9 +206,9 @@
                     <ol>
                         <li><strong>Every tick, each trader picks buy or sell.</strong> They add up three things: what their four neighbours are doing, whether the price looks cheap or expensive next to fair value, and a private hunch.</li>
                         <li><strong>The crowd moves the price.</strong> More buyers than sellers pushes it up; more sellers pushes it down. If every single trader buys, the price rises 1% in that tick.</li>
-                        <li><strong>Fair value wanders slowly,</strong> like ordinary news arriving. With little herding the price follows it closely. With a lot of herding the crowd runs past it, until the price is so wrong that traders turn around together and it crashes back.</li>
+                        <li><strong>Fair value wanders slowly,</strong> like ordinary news arriving, or follows a real exchange rate from the BIS if you choose one. With little herding the price follows it closely. With a lot of herding the crowd runs past it, until the price is so wrong that traders turn around together and it crashes back.</li>
                     </ol>
-                    <p class="sim-caption">Everything here is simulated. No real market data is used, and nothing on this page is investment advice.</p>
+                    <p class="sim-caption">The traders and the price are simulated. Fair value is made up too, unless you choose a real exchange rate, which comes from the Bank for International Settlements. Nothing on this page is investment advice.</p>
                 </section>
             </div>
         </div>
